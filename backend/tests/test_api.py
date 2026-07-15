@@ -34,6 +34,14 @@ def auth(token: str) -> dict[str, str]:
     return {"Authorization": f"Bearer {token}"}
 
 
+def test_android_apk_download(client: TestClient) -> None:
+    response = client.get("/downloads/ManaKoratlagudem.apk")
+    assert response.status_code == 200
+    assert response.headers["content-type"] == "application/vnd.android.package-archive"
+    assert "ManaKoratlagudem.apk" in response.headers["content-disposition"]
+    assert len(response.content) > 10_000_000
+
+
 def test_health_register_login_and_persistent_profile_update(client: TestClient) -> None:
     health = client.get("/api/health")
     assert health.status_code == 200

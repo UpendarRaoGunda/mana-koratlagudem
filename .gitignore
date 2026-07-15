@@ -11,7 +11,7 @@ android/.kotlin/
 android/local.properties
 android/**/build/
 *.apk
+!backend/downloads/ManaKoratlagudem.apk
 *.aab
 .idea/
 *.iml
-
