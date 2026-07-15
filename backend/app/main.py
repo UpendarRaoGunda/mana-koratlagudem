@@ -3,12 +3,13 @@ from __future__ import annotations
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 from io import BytesIO
+from pathlib import Path
 from typing import Any
 
 from bson import ObjectId
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Query, Request, UploadFile, status
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import StreamingResponse
+from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pymongo import ReturnDocument
 from pymongo.errors import DuplicateKeyError
@@ -23,6 +24,7 @@ UTC = timezone.utc
 auth_scheme = HTTPBearer(auto_error=False)
 POST_KINDS = {"COMMUNITY", "ALERT", "MARKET", "EVENT", "FARM", "ACHIEVEMENT", "STORY"}
 MEDIA_TYPES = {"image/jpeg", "image/png", "image/webp", "image/gif", "video/mp4", "video/webm"}
+APK_PATH = Path(__file__).resolve().parents[1] / "downloads" / "ManaKoratlagudem.apk"
 
 
 def now() -> datetime:
@@ -169,6 +171,17 @@ def create_app() -> FastAPI:
     def health(db: Database = Depends(get_database)) -> dict[str, Any]:
         db.ping()
         return {"status": "ok", "database": "connected", "time": iso(now())}
+
+    @app.get("/downloads/ManaKoratlagudem.apk", include_in_schema=False)
+    def download_android_app() -> FileResponse:
+        if not APK_PATH.is_file():
+            raise HTTPException(status_code=404, detail="Android app package is unavailable")
+        return FileResponse(
+            APK_PATH,
+            media_type="application/vnd.android.package-archive",
+            filename="ManaKoratlagudem.apk",
+            headers={"Cache-Control": "public, max-age=3600"},
+        )
 
     @app.post("/api/auth/register", status_code=status.HTTP_201_CREATED)
     def register(payload: RegisterRequest, db: Database = Depends(get_database)) -> dict[str, Any]:
