@@ -1,0 +1,27 @@
+services:
+  - type: web
+    name: mana-koratlagudem
+    runtime: python
+    plan: free
+    buildCommand: pip install -r backend/requirements.txt
+    startCommand: uvicorn backend.app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/health
+    autoDeployTrigger: commit
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.8
+      - key: MONGODB_URI
+        sync: false
+      - key: MONGODB_DB
+        value: mana_koratlagudem
+      - key: JWT_SECRET
+        generateValue: true
+      - key: JWT_EXPIRE_DAYS
+        value: "30"
+      - key: PUBLIC_BASE_URL
+        value: https://mana-koratlagudem.onrender.com
+      - key: ALLOWED_ORIGINS
+        value: "*"
+      - key: MAX_MEDIA_BYTES
+        value: "10485760"
+
