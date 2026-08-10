@@ -12,11 +12,21 @@ from fastapi import FastAPI
 from .kgm_chat import router as kgm_chat_router
 from .kgm_uploads import router as kgm_uploads_router
 from . import kgm_cinema as _kgm_cinema
+from .kgm_cinema_curated import CURATED_YOUTUBE_MOVIES
 
 
 # Keep Cinema IDs permissive enough for normal YouTube playlist IDs and seed the
 # catalog without trying to update MongoDB's immutable _id field.
 _kgm_cinema._YOUTUBE_ID_RE = re.compile(r"^[A-Za-z0-9_-]{6,64}$")
+
+# Keep curated records separate from the core router while making them part of the
+# same idempotent seed flow. This lets us expand/audit the catalog without touching
+# authentication, likes, playlists, streaming or the ObjectId compatibility fix.
+_existing_cinema_seed_ids = {str(item.get("_id")) for item in _kgm_cinema.SEED_MOVIES}
+_kgm_cinema.SEED_MOVIES.extend(
+    item for item in CURATED_YOUTUBE_MOVIES
+    if str(item.get("_id")) not in _existing_cinema_seed_ids
+)
 
 
 def _migrate_legacy_cinema_object_ids(db):  # type: ignore[no-untyped-def]
