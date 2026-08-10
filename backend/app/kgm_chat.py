@@ -11,6 +11,7 @@ from typing import Any
 from bson import ObjectId
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from pydantic import BaseModel, Field
+from pymongo import ReturnDocument
 from pymongo.errors import DuplicateKeyError
 
 from .database import Database, get_database
@@ -26,14 +27,11 @@ _rate_lock = threading.Lock()
 _rate_events: dict[str, deque[float]] = defaultdict(deque)
 _indexes_ready = False
 
-# Keep the public room deliberately low-risk: no links, email addresses or phone numbers.
 _LINK_RE = re.compile(r"(?:https?://|www\.)\S+", re.IGNORECASE)
 _EMAIL_RE = re.compile(r"\b[^\s@]+@[^\s@]+\.[^\s@]+\b")
 _PHONE_RE = re.compile(r"(?<!\d)(?:\+?\d[\s\-()]*){8,}(?!\d)")
 _SPACE_RE = re.compile(r"\s+")
 
-# Small server-side safety net. It is intentionally conservative and supplements, rather than
-# pretends to replace, human reporting/moderation.
 _BLOCKED_TERMS = {
     "porn", "nude", "nudes", "sext", "sex chat", "rape", "kill yourself",
     "suicide pact", "meet me alone", "send photo", "send pics", "send number",
@@ -210,7 +208,7 @@ def report_chat_message(
     updated = db.db.kgm_chat_messages.find_one_and_update(
         {"_id": message_oid},
         {"$inc": {"report_count": 1}},
-        return_document=True,
+        return_document=ReturnDocument.AFTER,
     )
     report_count = int((updated or {}).get("report_count", 1))
     if report_count >= 3:
