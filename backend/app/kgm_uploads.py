@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 import hashlib
+import io
 import re
+import zipfile
 from datetime import datetime, timezone
 from pathlib import PurePath
 from typing import Any, Iterator
@@ -98,6 +100,38 @@ def _classify_upload(filename: str, content_type: str | None) -> tuple[str, str]
     if mime in VIDEO_TYPES:
         return "video", mime
     raise HTTPException(status_code=415, detail="Use JPG, PNG, WebP, GIF, MP3, M4A, WAV, OGG, WebM, MP4 or APK files")
+
+
+def _validate_file_signature(kind: str, mime: str, filename: str, content: bytes) -> None:
+    valid = False
+    if kind == "apk":
+        try:
+            with zipfile.ZipFile(io.BytesIO(content)) as archive:
+                names = set(archive.namelist())
+                valid = "AndroidManifest.xml" in names
+        except (zipfile.BadZipFile, OSError):
+            valid = False
+    elif mime == "image/jpeg":
+        valid = content.startswith(b"\xff\xd8\xff")
+    elif mime == "image/png":
+        valid = content.startswith(b"\x89PNG\r\n\x1a\n")
+    elif mime == "image/gif":
+        valid = content.startswith((b"GIF87a", b"GIF89a"))
+    elif mime == "image/webp":
+        valid = len(content) >= 12 and content[:4] == b"RIFF" and content[8:12] == b"WEBP"
+    elif mime in {"audio/wav", "audio/x-wav"}:
+        valid = len(content) >= 12 and content[:4] == b"RIFF" and content[8:12] == b"WAVE"
+    elif mime == "audio/ogg":
+        valid = content.startswith(b"OggS")
+    elif mime == "audio/mpeg":
+        valid = content.startswith(b"ID3") or (len(content) >= 2 and content[0] == 0xFF and (content[1] & 0xE0) == 0xE0)
+    elif mime in {"audio/mp4", "audio/x-m4a", "video/mp4"}:
+        valid = len(content) >= 12 and b"ftyp" in content[4:16]
+    elif mime in {"audio/webm", "video/webm"}:
+        valid = content.startswith(b"\x1a\x45\xdf\xa3")
+    if not valid:
+        label = "Android APK" if kind == "apk" else kind
+        raise HTTPException(status_code=415, detail=f"The selected file does not appear to be a valid {label} file")
 
 
 def _ensure_indexes(db: Database) -> None:
@@ -206,6 +240,7 @@ async def create_public_upload(
         raise HTTPException(status_code=413, detail=f"{kind.title()} uploads must be {cap // (1024 * 1024)} MB or smaller")
     if not content:
         raise HTTPException(status_code=400, detail="That file is empty")
+    _validate_file_signature(kind, normalized_type, file.filename, content)
     digest = hashlib.sha256(content).hexdigest()
     safe_title = _clean_public_text(title, label="title", limit=100)
     safe_description = _clean_public_text(description, label="description", limit=500, allow_empty=True)
