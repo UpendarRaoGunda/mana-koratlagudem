@@ -1,7 +1,8 @@
 """Mana Koratlagudem live social API.
 
 KGM feature routers are installed when the FastAPI app is created so Village Chat,
-the public upload gallery, and Science Cinema can share the existing MongoDB/Render backend.
+the public upload gallery, Science Cinema, and KGM profiles can share the existing
+MongoDB/Render backend.
 """
 
 import re
@@ -10,6 +11,7 @@ from fastapi import FastAPI
 
 from .kgm_chat import router as kgm_chat_router
 from .kgm_uploads import router as kgm_uploads_router
+from .kgm_profiles import router as kgm_profiles_router
 from . import kgm_cinema as _kgm_cinema
 
 
@@ -47,6 +49,7 @@ if not getattr(FastAPI, "_kgm_features_installed", False):
         self.include_router(kgm_chat_router)
         self.include_router(kgm_uploads_router)
         self.include_router(kgm_cinema_router)
+        self.include_router(kgm_profiles_router)
 
     FastAPI.__init__ = _fastapi_init_with_kgm_features  # type: ignore[method-assign]
     FastAPI._kgm_features_installed = True  # type: ignore[attr-defined]
