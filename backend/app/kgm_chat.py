@@ -121,8 +121,8 @@ def _ensure_indexes(db: Database) -> None:
     db.db.kgm_chat_users.create_index("email", unique=True)
     db.db.kgm_chat_messages.create_index([("created_at", -1)])
     db.db.kgm_chat_messages.create_index([("hidden", 1), ("created_at", -1)])
-    # Keep the old guest-report index for existing records and add an account-based sparse index.
-    db.db.kgm_chat_reports.create_index([("message_id", 1), ("reporter_hash", 1)], unique=True, sparse=True)
+    # Preserve the already-live guest index exactly, then add account-based reporting alongside it.
+    db.db.kgm_chat_reports.create_index([("message_id", 1), ("reporter_hash", 1)], unique=True)
     db.db.kgm_chat_reports.create_index([("message_id", 1), ("reporter_id", 1)], unique=True, sparse=True)
     _indexed_databases.add(key)
 
