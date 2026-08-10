@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import io
 import os
+import zipfile
 
 os.environ["MONGO_MOCK"] = "1"
 os.environ["MONGODB_DB"] = "mana_koratlagudem_upload_test"
@@ -22,6 +24,18 @@ def register(client: TestClient, email: str, nickname: str) -> tuple[str, dict]:
     return body["token"], body["user"]
 
 
+def tiny_png() -> bytes:
+    return b"\x89PNG\r\n\x1a\n" + b"KGM-test-image"
+
+
+def tiny_apk() -> bytes:
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr("AndroidManifest.xml", b"manifest")
+        archive.writestr("classes.dex", b"dex\n035\x00kgm")
+    return buffer.getvalue()
+
+
 def test_public_gallery_upload_stream_report_and_delete() -> None:
     reset_database_for_tests()
     with TestClient(create_app()) as client:
@@ -30,12 +44,12 @@ def test_public_gallery_upload_stream_report_and_delete() -> None:
         owner_headers = {"Authorization": f"Bearer {owner_token}"}
         viewer_headers = {"Authorization": f"Bearer {viewer_token}"}
 
-        image_bytes = b"fake-image-data-for-gridfs"
+        image_bytes = tiny_png()
         created = client.post(
             "/api/kgm-uploads",
             headers=owner_headers,
             data={"title": "Village sunrise", "description": "Morning near our fields", "rights_confirmed": "true"},
-            files={"file": ("sunrise.jpg", image_bytes, "image/jpeg")},
+            files={"file": ("sunrise.png", image_bytes, "image/png")},
         )
         assert created.status_code == 201, created.text
         item = created.json()
@@ -50,19 +64,19 @@ def test_public_gallery_upload_stream_report_and_delete() -> None:
         full_file = client.get(item["file_url"])
         assert full_file.status_code == 200
         assert full_file.content == image_bytes
-        assert full_file.headers["content-type"].startswith("image/jpeg")
+        assert full_file.headers["content-type"].startswith("image/png")
 
         ranged = client.get(item["file_url"], headers={"Range": "bytes=0-3"})
         assert ranged.status_code == 206
         assert ranged.content == image_bytes[:4]
         assert ranged.headers["content-range"].startswith("bytes 0-3/")
 
-        duplicate_report = client.post(
+        first_report = client.post(
             f"/api/kgm-uploads/{item['id']}/report",
             headers=viewer_headers,
             json={"reason": "Please review this upload"},
         )
-        assert duplicate_report.status_code == 201
+        assert first_report.status_code == 201
         duplicate_report = client.post(
             f"/api/kgm-uploads/{item['id']}/report",
             headers=viewer_headers,
@@ -97,7 +111,7 @@ def test_apk_is_public_but_marked_unverified() -> None:
             "/api/kgm-uploads",
             headers={"Authorization": f"Bearer {token}"},
             data={"title": "My first app", "description": "A small community Android app", "rights_confirmed": "true"},
-            files={"file": ("my-first-app.apk", b"not-a-real-apk-but-test-bytes", "application/vnd.android.package-archive")},
+            files={"file": ("my-first-app.apk", tiny_apk(), "application/vnd.android.package-archive")},
         )
         assert created.status_code == 201, created.text
         item = created.json()
