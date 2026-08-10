@@ -2,11 +2,15 @@ services:
   - type: web
     name: mana-koratlagudem
     runtime: python
-    plan: free
+    plan: starter
     buildCommand: pip install -r backend/requirements.txt
     startCommand: uvicorn backend.app.main:app --host 0.0.0.0 --port $PORT
     healthCheckPath: /api/health
     autoDeployTrigger: commit
+    disk:
+      name: kgm-science-cinema
+      mountPath: /var/data/kgm-cinema
+      sizeGB: 10
     envVars:
       - key: PYTHON_VERSION
         value: 3.12.8
@@ -24,4 +28,10 @@ services:
         value: "*"
       - key: MAX_MEDIA_BYTES
         value: "10485760"
+      - key: KGM_CINEMA_STORAGE_DIR
+        value: /var/data/kgm-cinema
+      - key: KGM_CINEMA_MAX_BYTES
+        value: "1073741824"
+      - key: KGM_CINEMA_ADMIN_EMAILS
+        sync: false
 
