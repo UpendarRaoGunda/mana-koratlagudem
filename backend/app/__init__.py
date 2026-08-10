@@ -13,6 +13,7 @@ from .kgm_chat import router as kgm_chat_router
 from .kgm_uploads import router as kgm_uploads_router
 from . import kgm_cinema as _kgm_cinema
 from .kgm_cinema_curated import CURATED_YOUTUBE_MOVIES
+from .kgm_cinema_gateway_youtube import LEGACY_GATEWAY_YOUTUBE_MOVIES
 
 
 # Keep Cinema IDs permissive enough for normal YouTube playlist IDs and seed the
@@ -24,7 +25,7 @@ _kgm_cinema._YOUTUBE_ID_RE = re.compile(r"^[A-Za-z0-9_-]{6,64}$")
 # authentication, likes, playlists, streaming or the ObjectId compatibility fix.
 _existing_cinema_seed_ids = {str(item.get("_id")) for item in _kgm_cinema.SEED_MOVIES}
 _kgm_cinema.SEED_MOVIES.extend(
-    item for item in CURATED_YOUTUBE_MOVIES
+    item for item in [*CURATED_YOUTUBE_MOVIES, *LEGACY_GATEWAY_YOUTUBE_MOVIES]
     if str(item.get("_id")) not in _existing_cinema_seed_ids
 )
 
