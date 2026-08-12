@@ -15,11 +15,15 @@ from .kgm_uploads import router as kgm_uploads_router
 from . import kgm_cinema as _kgm_cinema
 from .kgm_cinema_curated import CURATED_YOUTUBE_MOVIES
 from .kgm_cinema_gateway_youtube import LEGACY_GATEWAY_YOUTUBE_MOVIES
-from .kgm_export_once import maybe_start_export
 
 
+# Keep Cinema IDs permissive enough for normal YouTube playlist IDs and seed the
+# catalog without trying to update MongoDB's immutable _id field.
 _kgm_cinema._YOUTUBE_ID_RE = re.compile(r"^[A-Za-z0-9_-]{6,64}$")
 
+# Keep curated records separate from the core router while making them part of the
+# same idempotent seed flow. This lets us expand/audit the catalog without touching
+# authentication, likes, playlists, streaming or the ObjectId compatibility fix.
 _existing_cinema_seed_ids = {str(item.get("_id")) for item in _kgm_cinema.SEED_MOVIES}
 _kgm_cinema.SEED_MOVIES.extend(
     item for item in [*CURATED_YOUTUBE_MOVIES, *LEGACY_GATEWAY_YOUTUBE_MOVIES]
@@ -28,6 +32,7 @@ _kgm_cinema.SEED_MOVIES.extend(
 
 
 def _migrate_legacy_cinema_object_ids(db):  # type: ignore[no-untyped-def]
+    """Normalize legacy ObjectId movie IDs to the string IDs exposed by the API."""
     legacy_movies = list(db.db.kgm_cinema_movies.find({"_id": {"$type": "objectId"}}))
     for legacy in legacy_movies:
         old_id = legacy["_id"]
@@ -76,7 +81,6 @@ if not getattr(FastAPI, "_kgm_features_installed", False):
         self.include_router(kgm_large_uploads_router)
         self.include_router(kgm_uploads_router)
         self.include_router(kgm_cinema_router)
-        maybe_start_export()
 
     FastAPI.__init__ = _fastapi_init_with_kgm_features  # type: ignore[method-assign]
     FastAPI._kgm_features_installed = True  # type: ignore[attr-defined]
