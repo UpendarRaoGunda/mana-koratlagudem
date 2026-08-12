@@ -10,6 +10,7 @@ from bson import ObjectId
 from fastapi import FastAPI
 
 from .kgm_chat import router as kgm_chat_router
+from .kgm_large_uploads import router as kgm_large_uploads_router
 from .kgm_uploads import router as kgm_uploads_router
 from . import kgm_cinema as _kgm_cinema
 from .kgm_cinema_curated import CURATED_YOUTUBE_MOVIES
@@ -88,6 +89,10 @@ if not getattr(FastAPI, "_kgm_features_installed", False):
     def _fastapi_init_with_kgm_features(self, *args, **kwargs):  # type: ignore[no-untyped-def]
         _original_fastapi_init(self, *args, **kwargs)
         self.include_router(kgm_chat_router)
+        # Register the streamed large-file POST handler before the legacy gallery
+        # router so POST /api/kgm-uploads uses the 500 MB video / 200 MB APK path.
+        # GET/PUT/DELETE/report/file routes continue to come from kgm_uploads_router.
+        self.include_router(kgm_large_uploads_router)
         self.include_router(kgm_uploads_router)
         self.include_router(kgm_cinema_router)
 
